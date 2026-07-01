@@ -1,0 +1,37 @@
+name: Daily Content
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate story and notify
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 << 'EOF'
+          import urllib.request
+          import json
+
+          # Generate story
+          url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + "$GEMINI_API_KEY"
+          prompt = "Create a viral short video script with 5 scenes. Include hook, story, and call to action. Format: TITLE: ... HOOK: ... SCENE1: ... SCENE2: ... SCENE3: ... SCENE4: ... SCENE5: ... CAPTION: ..."
+          data = json.dumps({"contents":[{"parts":[{"text":prompt}]}]}).encode()
+          req = urllib.request.Request(url, data=data, headers={"Content-Type":"application/json"})
+          res = json.loads(urllib.request.urlopen(req).read())
+          script = res["candidates"][0]["content"]["parts"][0]["text"]
+
+          # Send to Telegram
+          msg = "🎬 Daily Content Ready!\n\n" + script + "\n\n✅ Tap below to approve posting"
+          tg_url = f"https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage"
+          tg_data = json.dumps({"chat_id":"$TELEGRAM_CHAT_ID","text":msg}).encode()
+          tg_req = urllib.request.Request(tg_url, data=tg_data, headers={"Content-Type":"application/json"})
+          urllib.request.urlopen(tg_req)
+          print("Done!")
+          EOF
